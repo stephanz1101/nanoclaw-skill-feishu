@@ -1,6 +1,11 @@
+---
+name: add-feishu-channel
+description: "Adds Feishu (Lark) messaging channel to NanoClaw via the skills engine. Applies deterministic code changes — FeishuChannel class, unit tests, barrel import, and @larksuiteoapi/node-sdk dependency — then guides interactive bot setup including Feishu app creation, environment configuration, chat registration, and WebSocket connection verification. Use when integrating Feishu or Lark bot support into a NanoClaw instance, adding a new messaging channel, or configuring Feishu WebSocket event subscriptions."
+---
+
 # Add Feishu Channel
 
-This skill adds Feishu (Lark) support to NanoClaw using the skills engine for deterministic code changes, then walks through interactive setup.
+Adds Feishu (Lark) support to NanoClaw using the skills engine for deterministic code changes, then walks through interactive setup.
 
 ## Phase 1: Pre-flight
 
@@ -12,15 +17,17 @@ Read `.nanoclaw/state.yaml`. If `feishu` is in `applied_skills`, skip to Phase 3
 
 Use `AskUserQuestion` to collect configuration:
 
+```
 AskUserQuestion: Do you have a Feishu app ID and secret, or do you need to create a bot app?
+```
 
-If they have credentials, collect them now. If not, we'll create the app in Phase 3.
+If they have credentials, collect them now. If not, create the app in Phase 3.
 
 ## Phase 2: Apply Code Changes
 
 Run the skills engine to apply this skill's code package. The package files are in this directory alongside this SKILL.md.
 
-### Initialize skills system (if needed)
+### 1. Initialize skills system (if needed)
 
 If `.nanoclaw/` directory doesn't exist yet:
 
@@ -28,7 +35,7 @@ If `.nanoclaw/` directory doesn't exist yet:
 npx tsx scripts/apply-skill.ts --init
 ```
 
-### Apply the skill
+### 2. Apply the skill
 
 ```bash
 npx tsx scripts/apply-skill.ts .claude/skills/add-feishu
@@ -41,10 +48,9 @@ This deterministically:
 - Installs the `@larksuiteoapi/node-sdk` npm dependency
 - Records the application in `.nanoclaw/state.yaml`
 
-If the apply reports merge conflicts, read the intent file:
-- `modify/src/channels/index.ts.intent.md` — what changed and invariants
+If the apply reports merge conflicts, read `modify/src/channels/index.ts.intent.md` for the intended change and invariants.
 
-### Validate code changes
+### 3. Validate code changes
 
 ```bash
 npm test
@@ -57,22 +63,19 @@ All tests must pass (including the new Feishu tests) and build must be clean bef
 
 ### Create Feishu Bot App (if needed)
 
-If the user doesn't have credentials, tell them:
+If the user doesn't have credentials, guide them through app creation:
 
-> I need you to create a Feishu custom bot app:
->
-> 1. Go to [Feishu Open Platform](https://open.feishu.cn/app) (or Lark: https://open.larksuite.com/app)
-> 2. Click **Create Custom App**
-> 3. Give it a name (e.g., "Andy Assistant") and description
-> 4. In the app dashboard, go to **Credentials & Basic Info** — copy the **App ID** and **App Secret**
-> 5. Go to **Permissions & Scopes**, add these permissions:
->    - `im:message` (Read/Send messages)
->    - `im:message.receive_v1` (Receive message events)
->    - `contact:user.base:readonly` (Read basic user info — for sender names)
->    - `im:chat:readonly` (Read chat info — for chat names)
-> 6. Go to **Event Subscriptions** > **Add Event** > search for `im.message.receive_v1` and subscribe
-> 7. Go to **Bot** tab and enable the bot feature
-> 8. Publish the app (submit for review, or if internal enterprise app, publish directly)
+1. Go to [Feishu Open Platform](https://open.feishu.cn/app) (or Lark: https://open.larksuite.com/app)
+2. Click **Create Custom App**, give it a name and description
+3. In **Credentials & Basic Info**, copy the **App ID** and **App Secret**
+4. In **Permissions & Scopes**, add:
+   - `im:message` — Read/Send messages
+   - `im:message.receive_v1` — Receive message events
+   - `contact:user.base:readonly` — Read basic user info (for sender names)
+   - `im:chat:readonly` — Read chat info (for chat names)
+5. In **Event Subscriptions**, add `im.message.receive_v1`
+6. In **Bot** tab, enable the bot feature
+7. Publish the app (submit for review, or publish directly for internal enterprise apps)
 
 Wait for the user to provide the App ID and App Secret.
 
@@ -104,21 +107,17 @@ launchctl kickstart -k gui/$(id -u)/com.nanoclaw
 
 ### Get Chat ID
 
-Tell the user:
+Guide the user to obtain the chat ID:
 
-> To get the chat ID for registration, you can:
->
-> **Option A — From a group chat:**
-> 1. Add the bot to the group (search for it in Feishu/Lark)
-> 2. Send any message in the group after the bot connects — the logs will show the chat ID:
->    ```bash
->    tail -f logs/nanoclaw.log | grep "Feishu message"
->    ```
->    Look for the `chatJid` field (format: `fs:oc_xxxxxxxx`)
->
-> **Option B — Direct/P2P chat:**
-> 1. Start a direct message with the bot in Feishu/Lark
-> 2. Send a message — the logs will show the chat ID
+**Option A — Group chat:** Add the bot to the group, send any message, then check logs:
+
+```bash
+tail -f logs/nanoclaw.log | grep "Feishu message"
+```
+
+Look for the `chatJid` field (format: `fs:oc_xxxxxxxx`).
+
+**Option B — Direct/P2P chat:** Start a direct message with the bot, send a message, and check the logs for the chat ID.
 
 Wait for the user to provide the chat JID (format: `fs:oc_xxxxxxxx`).
 
@@ -155,13 +154,11 @@ registerGroup("fs:<chat-id>", {
 
 ### Test the connection
 
-Tell the user:
+Instruct the user to send a message in the registered Feishu/Lark chat:
+- For main channel: any message works
+- For non-main: use the trigger word (e.g., `@Andy hello`)
 
-> Send a message in your registered Feishu/Lark chat:
-> - For main channel: Any message works
-> - For non-main: Use the trigger word (e.g., `@Andy hello`)
->
-> The bot should respond within a few seconds.
+The bot should respond within a few seconds.
 
 ### Check logs if needed
 
@@ -173,10 +170,10 @@ tail -f logs/nanoclaw.log
 
 ### Bot not receiving messages
 
-1. Check `FEISHU_APP_ID` and `FEISHU_APP_SECRET` are set in `.env` AND synced to `data/env/env`
-2. Verify `im.message.receive_v1` event is subscribed in the Feishu app dashboard
+1. Verify `FEISHU_APP_ID` and `FEISHU_APP_SECRET` are set in `.env` AND synced to `data/env/env`
+2. Confirm `im.message.receive_v1` event is subscribed in the Feishu app dashboard
 3. Ensure the app is published (not in draft)
-4. Service is running: `launchctl list | grep nanoclaw`
+4. Check service is running: `launchctl list | grep nanoclaw`
 5. Check logs for WebSocket connection errors
 
 ### Permission errors when fetching user/chat info
@@ -189,18 +186,19 @@ If scopes were added after publishing, re-publish the app.
 
 ### Chat ID not appearing in logs
 
-The bot only logs chat IDs from unregistered chats at debug level. Check debug logs:
+The bot logs chat IDs from unregistered chats at debug level:
+
 ```bash
 tail -f logs/nanoclaw.log | grep -i feishu
 ```
 
 ### Bot only responds to trigger word
 
-This is the default behavior for non-main channels (`requiresTrigger: true`). To change:
+Default behavior for non-main channels (`requiresTrigger: true`). To change:
 - Update the registered group's `requiresTrigger` to `false`
 - Or register the chat as the main channel
 
-## After Setup
+## Capabilities
 
 The Feishu bot supports:
 - Text messages in registered chats (groups and direct messages)
